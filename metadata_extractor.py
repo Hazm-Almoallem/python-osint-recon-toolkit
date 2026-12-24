@@ -27,13 +27,6 @@ PDF_FIELD_RE = re.compile(
     rb"/(Author|Creator|Producer|Title|CreationDate|ModDate|Subject|Keywords)\s*\(([^)]*)\)"
 )
 
-CORE_NS = {
-    "cp": "http://schemas.openxmlformats.org/package/2006/metadata/core-properties",
-    "dc": "http://purl.org/dc/elements/1.1/",
-    "dcterms": "http://purl.org/dc/terms/",
-    "xsi": "http://www.w3.org/2001/XMLSchema-instance",
-}
-
 
 def detect_kind(path: Path) -> str:
     ext = path.suffix.lower()
@@ -94,7 +87,7 @@ def extract_ooxml_metadata(path: Path) -> Dict[str, Any]:
             result["core"] = _parse_core_xml(z.read("docProps/core.xml"))
         if "docProps/app.xml" in names:
             result["app"] = _parse_core_xml(z.read("docProps/app.xml"))
-        if "word/" in " ".join(names[:5]) or any(n.startswith("word/") for n in names):
+        if any(n.startswith("word/") for n in names):
             result["type"] = "docx"
         elif any(n.startswith("xl/") for n in names):
             result["type"] = "xlsx"
@@ -123,12 +116,10 @@ def extract_metadata(path: Path) -> Dict[str, Any]:
 
     if kind == "image":
         entry["data"] = extract_image_metadata(path)
-    elif kind in ("docx", "xlsx", "pptx"):
+    elif kind in ("docx", "xlsx", "pptx", "ooxml"):
         entry["data"] = extract_ooxml_metadata(path)
     elif kind == "pdf":
         entry["data"] = extract_pdf_metadata(path)
-    elif kind == "ooxml":
-        entry["data"] = extract_ooxml_metadata(path)
     else:
         entry["data"] = {"note": "نوع غير مدعوم"}
     return entry
@@ -147,7 +138,7 @@ def main() -> None:
     for path in args.files:
         try:
             reports.append(extract_metadata(path))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             reports.append({"file": str(path), "error": f"{type(exc).__name__}: {exc}"})
 
     if args.json:
